@@ -882,6 +882,7 @@
             renderHistory();
             renderSettings();
             renderMonthlyChart();
+            renderPieChart();
         }
 
         function renderMonthlyChart() {
@@ -1063,6 +1064,102 @@
             });
             renderMonthlyChart();
         }
+
+        let pocketPieInstance = null;
+
+        function renderPieChart() {
+            const canvas = document.getElementById('pocket-pie-chart');
+            const emptyEl = document.getElementById('pie-empty');
+            const legendEl = document.getElementById('pie-legend');
+            const totalLabel = document.getElementById('pie-total-label');
+            if (!canvas || typeof Chart === 'undefined') return;
+
+            // Tổng chi theo từng túi
+            const spendByPocket = {};
+            state.pockets.forEach(p => { spendByPocket[p.id] = 0; });
+            state.transactions.forEach(tx => {
+                if (tx.type === 'expense' && spendByPocket.hasOwnProperty(tx.pocketId)) {
+                    spendByPocket[tx.pocketId] += tx.amount;
+                }
+            });
+
+            const items = state.pockets
+                .map(p => ({
+                    id: p.id,
+                    name: p.name,
+                    color: p.color || '#64748b',
+                    amount: spendByPocket[p.id] || 0
+                }))
+                .filter(x => x.amount > 0);
+
+            const total = items.reduce((s, x) => s + x.amount, 0);
+
+            if (legendEl) legendEl.innerHTML = '';
+            if (totalLabel) totalLabel.innerText = total > 0 ? ('Tổng chi: ' + formatVND(total)) : '';
+
+            if (pocketPieInstance) {
+                pocketPieInstance.destroy();
+                pocketPieInstance = null;
+            }
+
+            if (total <= 0 || items.length === 0) {
+                if (emptyEl) emptyEl.classList.remove('hidden');
+                canvas.style.display = 'none';
+                return;
+            }
+            if (emptyEl) emptyEl.classList.add('hidden');
+            canvas.style.display = 'block';
+
+            // Legend tùy chỉnh: tên + số tiền + %
+            items.forEach(item => {
+                const pct = ((item.amount / total) * 100).toFixed(1);
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between text-[11px] gap-2';
+                row.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${item.color}"></span>
+                        <span class="text-slate-300 truncate">${item.name}</span>
+                    </div>
+                    <div class="text-right shrink-0 text-slate-400">
+                        <span class="text-slate-200 font-medium">${formatVND(item.amount)}</span>
+                        <span class="ml-1 text-emerald-400/90">${pct}%</span>
+                    </div>
+                `;
+                if (legendEl) legendEl.appendChild(row);
+            });
+
+            pocketPieInstance = new Chart(canvas, {
+                type: 'doughnut',
+                data: {
+                    labels: items.map(x => x.name),
+                    datasets: [{
+                        data: items.map(x => x.amount),
+                        backgroundColor: items.map(x => x.color),
+                        borderColor: '#0f172a',
+                        borderWidth: 2,
+                        hoverOffset: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '58%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(ctx) {
+                                    const val = ctx.raw || 0;
+                                    const pct = total ? ((val / total) * 100).toFixed(1) : 0;
+                                    return ' ' + ctx.label + ': ' + new Intl.NumberFormat('vi-VN').format(val) + ' ₫ (' + pct + '%)';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
 
         function renderDashboard() {
             // Total balance calculation
