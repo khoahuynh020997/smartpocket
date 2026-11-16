@@ -15,6 +15,7 @@
     <meta name="theme-color" content="#0b0f19">
     <meta name="application-name" content="SmartPocket">
     <meta name="apple-mobile-web-app-title" content="SmartPocket">
+    <link rel="manifest" href="manifest.json">
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -451,6 +452,36 @@
                         <i data-lucide="plus" class="w-4 h-4"></i>
                         <span>Thêm Túi Tiền Mới</span>
                     </button>
+
+                    <!-- Sao lưu / Phục hồi -->
+                    <div class="mt-4 p-3 rounded-xl border border-slate-700/80 bg-slate-900/50 space-y-2">
+                        <p class="text-[11px] text-slate-400 leading-relaxed">
+                            Dữ liệu lưu <strong class="text-slate-300">trên máy này</strong>. Xóa app / xóa dữ liệu Safari / đổi trình duyệt sẽ mất hết. Hãy sao lưu thường xuyên.
+                        </p>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" onclick="exportBackup()" class="py-2.5 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 font-semibold rounded-xl text-xs transition border border-emerald-500/30 flex items-center justify-center gap-1.5">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                                <span>Xuất backup</span>
+                            </button>
+                            <button type="button" onclick="document.getElementById('import-backup-input').click()" class="py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold rounded-xl text-xs transition border border-slate-600 flex items-center justify-center gap-1.5">
+                                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                                <span>Nhập backup</span>
+                            </button>
+                        </div>
+                        <input type="file" id="import-backup-input" accept="application/json,.json" class="hidden" onchange="importBackup(event)">
+                    </div>
+
+                    <!-- Thêm ra màn hình chính -->
+                    <div class="mt-3 p-3 rounded-xl border border-cyan-500/20 bg-cyan-500/5 space-y-1.5">
+                        <p class="text-[11px] font-semibold text-cyan-300 flex items-center gap-1.5">
+                            <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+                            Thêm app ra màn hình chính
+                        </p>
+                        <p class="text-[10px] text-slate-400 leading-relaxed">
+                            <strong class="text-slate-300">iPhone:</strong> Safari → nút Chia sẻ → <em>Thêm vào Màn hình chính</em>.<br>
+                            <strong class="text-slate-300">Android:</strong> Chrome → menu ⋮ → <em>Thêm vào màn hình chính</em> / Cài đặt ứng dụng.
+                        </p>
+                    </div>
 
                     <button onclick="confirmResetData()" class="w-full py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-medium rounded-xl text-xs transition border border-rose-500/20 flex items-center justify-center space-x-1 mt-4">
                         <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
@@ -1546,8 +1577,64 @@
         }
 
         // RESET DATA
+        function exportBackup() {
+            haptic('medium');
+            const payload = {
+                app: 'SmartPocket',
+                version: 1,
+                exportedAt: new Date().toISOString(),
+                pockets: state.pockets,
+                transactions: state.transactions
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const date = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `smartpocket-backup-${date}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Đã xuất file backup. Hãy lưu vào Files / Drive');
+        }
+
+        function importBackup(event) {
+            const file = event.target.files && event.target.files[0];
+            event.target.value = '';
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (!data || !Array.isArray(data.pockets) || !Array.isArray(data.transactions)) {
+                        showToast('File backup không hợp lệ', 'error');
+                        return;
+                    }
+                    if (!confirm(`Khôi phục backup này?\n- ${data.pockets.length} túi\n- ${data.transactions.length} giao dịch\n\nDữ liệu hiện tại sẽ bị ghi đè.`)) {
+                        return;
+                    }
+                    state.pockets = data.pockets;
+                    state.transactions = data.transactions;
+                    savePockets();
+                    saveTransactions();
+                    renderAll();
+                    haptic('success');
+                    showToast('Đã khôi phục dữ liệu từ backup');
+                } catch (err) {
+                    console.error(err);
+                    showToast('Không đọc được file backup', 'error');
+                }
+            };
+            reader.onerror = function() {
+                showToast('Lỗi đọc file', 'error');
+            };
+            reader.readAsText(file);
+        }
+
         function confirmResetData() {
-            if (!confirm('Xóa toàn bộ dữ liệu (túi + giao dịch)? Thao tác này không thể hoàn tác.')) return;
+            if (!confirm('Xóa toàn bộ dữ liệu (túi + giao dịch)? Thao tác này không thể hoàn tác.\n\nNên Xuất backup trước khi reset.')) return;
             localStorage.removeItem('smartpocket_pockets');
             localStorage.removeItem('smartpocket_transactions');
             state.pockets = JSON.parse(JSON.stringify(DEFAULT_POCKETS));
