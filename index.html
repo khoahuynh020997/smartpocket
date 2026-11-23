@@ -613,6 +613,62 @@
             </div>
         </div>
 
+        <!-- MODAL: EDIT TRANSACTION -->
+        <div id="edit-tx-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-2xl relative">
+                <div class="flex justify-between items-center">
+                    <h3 class="text-sm font-bold text-slate-100 flex items-center gap-2">
+                        <i data-lucide="pencil" class="w-5 h-5 text-emerald-400"></i>
+                        Chỉnh sửa giao dịch
+                    </h3>
+                    <button type="button" onclick="closeEditTxModal()" class="text-slate-400 hover:text-slate-200">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <form onsubmit="handleEditTxSubmit(event)" class="space-y-3">
+                    <input type="hidden" id="edit-tx-id">
+
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Số tiền (VNĐ)</label>
+                        <div class="relative">
+                            <input type="text" id="edit-tx-amount-display" required
+                                oninput="formatCurrencyInput(this, 'edit-tx-amount')"
+                                class="w-full bg-slate-800 border border-slate-700 rounded-xl py-2.5 pl-3 pr-10 text-lg font-bold text-emerald-400 focus:outline-none focus:border-emerald-500">
+                            <input type="hidden" id="edit-tx-amount">
+                            <span class="absolute right-3 top-3 text-xs text-slate-500 font-semibold">₫</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Ngày</label>
+                        <input type="date" id="edit-tx-date" required
+                            class="w-full bg-slate-800 border border-slate-700 rounded-xl py-2 px-3 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+                    </div>
+
+                    <div id="edit-tx-pocket-wrap">
+                        <label class="block text-[11px] text-slate-400 mb-1">Túi tiền</label>
+                        <select id="edit-tx-pocket"
+                            class="w-full bg-slate-800 border border-slate-700 rounded-xl py-2 px-3 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Ghi chú</label>
+                        <input type="text" id="edit-tx-note" placeholder="Ví dụ: Ăn trưa, Đổ xăng..."
+                            class="w-full bg-slate-800 border border-slate-700 rounded-xl py-2 px-3 text-xs text-slate-200 focus:outline-none focus:border-emerald-500 placeholder-slate-600">
+                    </div>
+
+                    <p id="edit-tx-hint" class="text-[10px] text-amber-400/90 hidden"></p>
+
+                    <div class="flex space-x-2 pt-1">
+                        <button type="button" onclick="closeEditTxModal()" class="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold">Hủy</button>
+                        <button type="submit" class="flex-1 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold rounded-xl text-xs shadow-lg shadow-emerald-500/20">Lưu thay đổi</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
         <!-- Custom Toast Notification -->
         <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-slate-800 border border-slate-700 text-slate-100 px-4 py-2 rounded-xl text-xs shadow-xl flex items-center space-x-2 transition-all opacity-0 pointer-events-none transform translate-y-2">
             <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400" id="toast-icon"></i>
@@ -1278,26 +1334,27 @@
                 const isIncome = tx.type === 'income';
 
                 const item = document.createElement('div');
-                item.className = 'bg-slate-800/40 border border-slate-800 p-3 rounded-xl flex justify-between items-center text-xs';
+                item.className = 'bg-slate-800/40 border border-slate-800 p-3 rounded-xl flex justify-between items-center text-xs cursor-pointer active:scale-[0.98] transition';
+                item.onclick = () => openEditTxModal(tx.id);
                 item.innerHTML = `
-                    <div class="flex items-center space-x-3">
-                        <div class="w-8 h-8 rounded-lg ${isIncome ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'} flex items-center justify-center font-bold text-sm">
+                    <div class="flex items-center space-x-3 min-w-0">
+                        <div class="w-8 h-8 rounded-lg ${isIncome ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'} flex items-center justify-center font-bold text-sm shrink-0">
                             <i data-lucide="${isIncome ? 'arrow-down-left' : 'arrow-up-right'}" class="w-4 h-4"></i>
                         </div>
-                        <div>
-                            <div class="font-semibold text-slate-200">${tx.note || (isIncome ? 'Nhập Lương / Thu Nhập' : 'Chi tiêu')}</div>
+                        <div class="min-w-0">
+                            <div class="font-semibold text-slate-200 truncate">${tx.note || (isIncome ? 'Nhập Lương / Thu Nhập' : 'Chi tiêu')}</div>
                             <div class="text-[10px] text-slate-400 flex items-center gap-1.5 mt-0.5">
                                 <span>${tx.date}</span>
                                 <span>•</span>
-                                <span class="text-slate-300 font-medium">${pocket ? pocket.name : 'Túi đã xóa'}</span>
+                                <span class="text-slate-300 font-medium truncate">${pocket ? pocket.name : 'Túi đã xóa'}</span>
                             </div>
                         </div>
                     </div>
-                    <div class="text-right flex items-center space-x-2">
+                    <div class="text-right flex items-center space-x-2 shrink-0">
                         <span class="font-bold ${isIncome ? 'text-emerald-400' : 'text-rose-400'}">
                             ${isIncome ? '+' : '-'}${formatVND(tx.amount)}
                         </span>
-                        <button onclick="deleteTransaction('${tx.id}')" class="text-slate-600 hover:text-rose-400 p-1 transition">
+                        <button onclick="event.stopPropagation(); deleteTransaction('${tx.id}')" class="text-slate-600 hover:text-rose-400 p-1 transition">
                             <i data-lucide="trash" class="w-3.5 h-3.5"></i>
                         </button>
                     </div>
@@ -1621,6 +1678,124 @@
         }
 
         // TRANSACTION DELETE
+        // ========== EDIT TRANSACTION ==========
+        function openEditTxModal(txId) {
+            const tx = state.transactions.find(t => t.id === txId);
+            if (!tx) return;
+
+            haptic('light');
+            document.getElementById('edit-tx-id').value = tx.id;
+            document.getElementById('edit-tx-date').value = tx.date;
+            document.getElementById('edit-tx-note').value = tx.note || '';
+            document.getElementById('edit-tx-amount').value = tx.amount;
+            document.getElementById('edit-tx-amount-display').value = tx.amount.toLocaleString('vi-VN');
+
+            const pocketWrap = document.getElementById('edit-tx-pocket-wrap');
+            const pocketSelect = document.getElementById('edit-tx-pocket');
+            const hint = document.getElementById('edit-tx-hint');
+            const isSalary = tx.type === 'income' && tx.pocketId === 'salary';
+
+            if (isSalary) {
+                pocketWrap.classList.add('hidden');
+                hint.classList.remove('hidden');
+                hint.innerText = 'Giao dịch nhập lương: chỉ chỉnh ngày và ghi chú. Đổi số tiền sẽ không tự phân bổ lại các túi (nên xóa và nhập lại nếu cần đổi số tiền).';
+                document.getElementById('edit-tx-amount-display').disabled = true;
+                document.getElementById('edit-tx-amount-display').classList.add('opacity-60');
+            } else {
+                pocketWrap.classList.remove('hidden');
+                hint.classList.add('hidden');
+                document.getElementById('edit-tx-amount-display').disabled = false;
+                document.getElementById('edit-tx-amount-display').classList.remove('opacity-60');
+
+                pocketSelect.innerHTML = '';
+                state.pockets.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.innerText = p.name;
+                    if (p.id === tx.pocketId) opt.selected = true;
+                    pocketSelect.appendChild(opt);
+                });
+            }
+
+            document.getElementById('edit-tx-modal').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeEditTxModal() {
+            document.getElementById('edit-tx-modal').classList.add('hidden');
+        }
+
+        function handleEditTxSubmit(e) {
+            e.preventDefault();
+            const txId = document.getElementById('edit-tx-id').value;
+            const tx = state.transactions.find(t => t.id === txId);
+            if (!tx) {
+                showToast('Không tìm thấy giao dịch', 'error');
+                return;
+            }
+
+            const newDate = document.getElementById('edit-tx-date').value;
+            const newNote = document.getElementById('edit-tx-note').value.trim();
+            const isSalary = tx.type === 'income' && tx.pocketId === 'salary';
+
+            if (isSalary) {
+                tx.date = newDate;
+                tx.note = newNote;
+                saveTransactions();
+                renderAll();
+                closeEditTxModal();
+                showToast('Đã cập nhật giao dịch');
+                return;
+            }
+
+            // Expense: full edit
+            const newAmount = parseInt(document.getElementById('edit-tx-amount').value, 10);
+            const newPocketId = document.getElementById('edit-tx-pocket').value;
+
+            if (!newAmount || newAmount <= 0) {
+                showToast('Số tiền không hợp lệ', 'error');
+                return;
+            }
+            if (!newDate) {
+                showToast('Vui lòng chọn ngày', 'error');
+                return;
+            }
+
+            const oldPocket = state.pockets.find(p => p.id === tx.pocketId);
+            const newPocket = state.pockets.find(p => p.id === newPocketId);
+            if (!newPocket) {
+                showToast('Túi không hợp lệ', 'error');
+                return;
+            }
+
+            // Hoàn tiền vào túi cũ
+            if (oldPocket) oldPocket.balance += tx.amount;
+            // Trừ vào túi mới
+            newPocket.balance -= newAmount;
+
+            // Cảnh báo nếu âm
+            if (newPocket.balance < 0) {
+                const ok = confirm(`Túi "${newPocket.name}" sẽ bị âm ${formatVND(Math.abs(newPocket.balance))}. Tiếp tục?`);
+                if (!ok) {
+                    // rollback
+                    newPocket.balance += newAmount;
+                    if (oldPocket) oldPocket.balance -= tx.amount;
+                    return;
+                }
+            }
+
+            tx.amount = newAmount;
+            tx.date = newDate;
+            tx.note = newNote;
+            tx.pocketId = newPocketId;
+
+            savePockets();
+            saveTransactions();
+            renderAll();
+            closeEditTxModal();
+            showToast('Đã cập nhật giao dịch');
+        }
+
         function deleteTransaction(txId) {
             if (!confirm('Xóa giao dịch này?')) return;
 
