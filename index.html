@@ -614,8 +614,8 @@
         </div>
 
         <!-- MODAL: EDIT TRANSACTION -->
-        <div id="edit-tx-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-2xl relative">
+        <div id="edit-tx-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-[100] flex items-center justify-center p-4 hidden" onclick="closeEditTxModal()" style="touch-action: none;">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-2xl relative" onclick="event.stopPropagation()">
                 <div class="flex justify-between items-center">
                     <h3 class="text-sm font-bold text-slate-100 flex items-center gap-2">
                         <i data-lucide="pencil" class="w-5 h-5 text-emerald-400"></i>
@@ -697,6 +697,29 @@
                 else if (type === 'error') navigator.vibrate([30, 20, 30]);
                 else if (type === 'warning') navigator.vibrate([20, 15, 20]);
             } catch (e) {}
+        }
+
+        // Khóa cuộn nền khi modal mở (iOS + Android)
+        let _savedScrollY = 0;
+        function lockBodyScroll() {
+            _savedScrollY = window.scrollY || window.pageYOffset || 0;
+            document.body.style.position = 'fixed';
+            document.body.style.top = `-${_savedScrollY}px`;
+            document.body.style.left = '0';
+            document.body.style.right = '0';
+            document.body.style.width = '100%';
+            document.body.style.overflow = 'hidden';
+            document.documentElement.style.overflow = 'hidden';
+        }
+        function unlockBodyScroll() {
+            document.body.style.position = '';
+            document.body.style.top = '';
+            document.body.style.left = '';
+            document.body.style.right = '';
+            document.body.style.width = '';
+            document.body.style.overflow = '';
+            document.documentElement.style.overflow = '';
+            window.scrollTo(0, _savedScrollY);
         }
 
         // STATE MANAGEMENT
@@ -1718,11 +1741,13 @@
             }
 
             document.getElementById('edit-tx-modal').classList.remove('hidden');
+            lockBodyScroll();
             if (window.lucide) lucide.createIcons();
         }
 
         function closeEditTxModal() {
             document.getElementById('edit-tx-modal').classList.add('hidden');
+            unlockBodyScroll();
         }
 
         function handleEditTxSubmit(e) {
