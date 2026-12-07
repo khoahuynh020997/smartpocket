@@ -1352,37 +1352,85 @@
                 return;
             }
 
-            filteredTx.forEach(tx => {
-                const pocket = state.pockets.find(p => p.id === tx.pocketId);
-                const isIncome = tx.type === 'income';
+            // Màu nền theo ngày — 2 ngày liền kề không trùng màu
+            const dayThemes = [
+                { wrap: 'bg-emerald-500/10 border-emerald-500/25', header: 'text-emerald-300', card: 'bg-slate-900/50 border-emerald-500/20' },
+                { wrap: 'bg-sky-500/10 border-sky-500/25', header: 'text-sky-300', card: 'bg-slate-900/50 border-sky-500/20' },
+                { wrap: 'bg-amber-500/10 border-amber-500/25', header: 'text-amber-300', card: 'bg-slate-900/50 border-amber-500/20' },
+                { wrap: 'bg-violet-500/10 border-violet-500/25', header: 'text-violet-300', card: 'bg-slate-900/50 border-violet-500/20' },
+                { wrap: 'bg-rose-500/10 border-rose-500/25', header: 'text-rose-300', card: 'bg-slate-900/50 border-rose-500/20' },
+                { wrap: 'bg-cyan-500/10 border-cyan-500/25', header: 'text-cyan-300', card: 'bg-slate-900/50 border-cyan-500/20' }
+            ];
 
-                const item = document.createElement('div');
-                item.className = 'bg-slate-800/40 border border-slate-800 p-3 rounded-xl flex justify-between items-center text-xs cursor-pointer active:scale-[0.98] transition';
-                item.onclick = () => openEditTxModal(tx.id);
-                item.innerHTML = `
-                    <div class="flex items-center space-x-3 min-w-0">
-                        <div class="w-8 h-8 rounded-lg ${isIncome ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'} flex items-center justify-center font-bold text-sm shrink-0">
-                            <i data-lucide="${isIncome ? 'arrow-down-left' : 'arrow-up-right'}" class="w-4 h-4"></i>
-                        </div>
-                        <div class="min-w-0">
-                            <div class="font-semibold text-slate-200 truncate">${tx.note || (isIncome ? 'Nhập Lương / Thu Nhập' : 'Chi tiêu')}</div>
-                            <div class="text-[10px] text-slate-400 flex items-center gap-1.5 mt-0.5">
-                                <span>${tx.date}</span>
-                                <span>•</span>
-                                <span class="text-slate-300 font-medium truncate">${pocket ? pocket.name : 'Túi đã xóa'}</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="text-right flex items-center space-x-2 shrink-0">
-                        <span class="font-bold ${isIncome ? 'text-emerald-400' : 'text-rose-400'}">
-                            ${isIncome ? '+' : '-'}${formatVND(tx.amount)}
-                        </span>
-                        <button onclick="event.stopPropagation(); deleteTransaction('${tx.id}')" class="text-slate-600 hover:text-rose-400 p-1 transition">
-                            <i data-lucide="trash" class="w-3.5 h-3.5"></i>
-                        </button>
+            // Nhóm theo ngày
+            const groups = [];
+            filteredTx.forEach(tx => {
+                const d = tx.date || '';
+                if (!groups.length || groups[groups.length - 1].date !== d) {
+                    groups.push({ date: d, items: [tx] });
+                } else {
+                    groups[groups.length - 1].items.push(tx);
+                }
+            });
+
+            groups.forEach((group, gi) => {
+                const theme = dayThemes[gi % dayThemes.length];
+                const dayTotal = group.items.reduce((s, tx) => s + (tx.type === 'expense' ? tx.amount : 0), 0);
+
+                // Format nhãn ngày dễ đọc
+                let dayLabel = group.date;
+                try {
+                    const [y, m, d] = group.date.split('-').map(Number);
+                    const dt = new Date(y, m - 1, d);
+                    const today = new Date();
+                    const yest = new Date();
+                    yest.setDate(today.getDate() - 1);
+                    const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+                    if (sameDay(dt, today)) dayLabel = `Hôm nay · ${d}/${m}/${y}`;
+                    else if (sameDay(dt, yest)) dayLabel = `Hôm qua · ${d}/${m}/${y}`;
+                    else dayLabel = `Ngày ${d}/${m}/${y}`;
+                } catch (e) {}
+
+                const section = document.createElement('div');
+                section.className = `rounded-2xl border p-2.5 space-y-2 ${theme.wrap}`;
+                section.innerHTML = `
+                    <div class="flex items-center justify-between px-1 pt-0.5">
+                        <span class="text-[11px] font-bold ${theme.header}">${dayLabel}</span>
+                        <span class="text-[10px] text-slate-400">${group.items.length} GD · <span class="text-rose-400 font-semibold">${formatVND(dayTotal)}</span></span>
                     </div>
                 `;
-                historyList.appendChild(item);
+
+                group.items.forEach(tx => {
+                    const pocket = state.pockets.find(p => p.id === tx.pocketId);
+                    const isIncome = tx.type === 'income';
+                    const item = document.createElement('div');
+                    item.className = `${theme.card} border p-3 rounded-xl flex justify-between items-center text-xs cursor-pointer active:scale-[0.98] transition`;
+                    item.onclick = () => openEditTxModal(tx.id);
+                    item.innerHTML = `
+                        <div class="flex items-center space-x-3 min-w-0">
+                            <div class="w-8 h-8 rounded-lg ${isIncome ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'} flex items-center justify-center font-bold text-sm shrink-0">
+                                <i data-lucide="${isIncome ? 'arrow-down-left' : 'arrow-up-right'}" class="w-4 h-4"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="font-semibold text-slate-200 truncate">${tx.note || (isIncome ? 'Nhập Lương / Thu Nhập' : 'Chi tiêu')}</div>
+                                <div class="text-[10px] text-slate-400 flex items-center gap-1.5 mt-0.5">
+                                    <span class="text-slate-300 font-medium truncate">${pocket ? pocket.name : 'Túi đã xóa'}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-right flex items-center space-x-2 shrink-0">
+                            <span class="font-bold ${isIncome ? 'text-emerald-400' : 'text-rose-400'}">
+                                ${isIncome ? '+' : '-'}${formatVND(tx.amount)}
+                            </span>
+                            <button onclick="event.stopPropagation(); deleteTransaction('${tx.id}')" class="text-slate-600 hover:text-rose-400 p-1 transition">
+                                <i data-lucide="trash" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    `;
+                    section.appendChild(item);
+                });
+
+                historyList.appendChild(section);
             });
 
             if (window.lucide) lucide.createIcons();
